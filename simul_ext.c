@@ -68,7 +68,7 @@ void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos);
 int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, 
               char *nombreantiguo, char *nombrenuevo);
 int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, 
-             EXT_DATOS *memdatos, char *nombre)
+             EXT_DATOS *memdatos, char *nombre);
 int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
            EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock,
            char *nombre,  FILE *fich);
@@ -80,8 +80,8 @@ void GrabarByteMaps(EXT_BYTE_MAPS *ext_bytemaps, FILE *fich);
 void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich);
 void GrabarDatos(EXT_DATOS *memdatos, FILE *fich);
 
-int main()
-{
+int main(){
+
 	 char *comando[LONGITUD_COMANDO];
 	 char *orden[LONGITUD_COMANDO];
 	 char *argumento1[LONGITUD_COMANDO];
@@ -100,7 +100,6 @@ int main()
      FILE *fent;
      
      // Lectura del fichero completo de una sola vez
-     ...
      
      fent = fopen("particion.bin","r+b");
      fread(&datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fent);    
@@ -117,13 +116,13 @@ int main()
 		 do {
 		 printf (">> ");
 		 fflush(stdin);
-		 fgets(comando, LONGITUD_COMANDO, stdin);
-		 } while (ComprobarComando(comando,orden,argumento1,argumento2) !=0);
-	     if (strcmp(orden,"dir")==0) {
+		 fgets(&comando, LONGITUD_COMANDO, stdin);
+		 } while (ComprobarComando(&comando,&orden,&argumento1,&argumento2) !=0);
+	     if (strcmp(&orden,"dir")==0) {
             Directorio(&directorio,&ext_blq_inodos);
             continue;
             }
-         ...
+
          // Escritura de metadatos en comandos rename, remove, copy     
          Grabarinodosydirectorio(&directorio,&ext_blq_inodos,fent);
          GrabarByteMaps(&ext_bytemaps,fent);
@@ -133,7 +132,7 @@ int main()
          grabardatos = 0;
          //Si el comando es salir se habrán escrito todos los metadatos
          //faltan los datos y cerrar
-         if (strcmp(orden,"salir")==0){
+         if (strcmp(&orden,"salir")==0){
             GrabarDatos(&memdatos,fent);
             fclose(fent);
             return 0;
