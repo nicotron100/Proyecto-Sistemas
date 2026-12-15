@@ -140,4 +140,31 @@ int main(){
          }
      }
 }
-
+void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps) {
+  printf("bloques: ");
+  for (int i=0; i<MAX_BLOQUES_PARTICION; i++){
+    printf("%d",ext_bytemaps->bmap_bloques[i]);
+  }
+  printf("\n");
+  printf("inodos: ");
+  for (int i=0; i<MAX_INODOS; i++){
+    printf("%d",ext_bytemaps->bmap_inodos[i]);
+  }
+  printf("\n");
+  printf("relleno: ");
+  for (int i=0; i<SIZE_BLOQUE-(MAX_BLOQUES_PARTICION+MAX_INODOS)*sizeof(char); i++){
+    printf("%d",ext_bytemaps->bmap_relleno[i]);
+  }
+  printf("\n");
+}
+int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2) {
+  *orden = strtok(strcomando," \n");
+  *argumento1 = strtok(NULL," \n");
+  *argumento2 = strtok(NULL," \n");
+  char *lista[] = {"dir","rename","remove","copy","print","salir"};
+  for (int i=0; i<6; i++){
+    if (strcmp(orden,lista[i])==0)
+      return 0;
+  }
+  return -1;
+}
