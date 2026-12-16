@@ -263,23 +263,23 @@ void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup) {
   }
   printf("\n");
 }
+
 int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
               char *nombre) {
-  int num;
-  for (int i = 0; i < MAX_FICHEROS; i++) {
-    if (strcmp(directorio[i].dir_nfich, nombre) == 0) {
-      num = directorio[i].dir_inodo;
-      if (num >= 0 && num < MAX_INODOS) {
-        EXT_SIMPLE_INODE *inodo = &inodos->blq_inodos[num];
-        if (inodo->size_fichero > 0) {
-          return 1; // Inodo válido encontrado
-        }
-      }
+
+  for (int currentDirectory = 0; currentDirectory < MAX_FICHEROS;
+       currentDirectory++) {
+
+    int foundDirectory =
+        strcmp(directorio[currentDirectory].dir_nfich, nombre) == 0;
+    if (foundDirectory) {
+      return currentDirectory;
     }
   }
 
-  return 0;
+  return -1;
 }
+
 void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos) {
   for (int i = 0; i < MAX_FICHEROS; i++) {
     if (directorio[i].dir_inodo != NULL_INODO)
@@ -298,47 +298,43 @@ int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
   }
   return 0; // Archivo no encontrado
 }
+
 int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
              EXT_DATOS *memdatos, char *nombre) {
   char contenidoFichero[TAM_MAX_FICHERO];
 
-  for (int currentDirectory = 0; currentDirectory < MAX_FICHEROS;
-       currentDirectory++) {
+  int posicionDirectorio = BuscaFich(directorio, inodos, nombre);
+  if (posicionDirectorio == -1) {
+    printf("ERROR: fichero %s no encontrado\n", nombre);
+    return 0;
+  }
+  unsigned short int inodo_num = directorio[posicionDirectorio].dir_inodo;
 
-    int foundDirectory =
-        strcmp(directorio[currentDirectory].dir_nfich, nombre) == 0;
-    if (foundDirectory) {
-      unsigned short int inodo_num = directorio[currentDirectory].dir_inodo;
+  if (inodo_num >= MAX_INODOS) {
+    printf("ERROR: inodo inválido\n");
+    return 0;
+  }
+  EXT_SIMPLE_INODE *pInodo = &inodos->blq_inodos[inodo_num];
+  printf("Contenido del archivo '%s':\n", nombre);
 
-      if (inodo_num >= 0 && inodo_num < MAX_INODOS) {
-        EXT_SIMPLE_INODE *pInodo = &inodos->blq_inodos[inodo_num];
-        printf("Contenido del archivo '%s':\n", nombre);
+  for (int currentBlockOfInodo = 0; currentBlockOfInodo < MAX_NUMS_BLOQUE_INODO;
+       currentBlockOfInodo++) {
+    unsigned short int bloque_num = pInodo->i_nbloque[currentBlockOfInodo];
 
-        for (int currentBlockOfInodo = 0;
-             currentBlockOfInodo < MAX_NUMS_BLOQUE_INODO;
-             currentBlockOfInodo++) {
-          unsigned short int bloque_num =
-              pInodo->i_nbloque[currentBlockOfInodo];
+    if (bloque_num != NULL_BLOQUE && bloque_num < MAX_BLOQUES_PARTICION) {
+      int posicionEnBuffer = currentBlockOfInodo * SIZE_BLOQUE;
 
-          if (bloque_num != NULL_BLOQUE && bloque_num < MAX_BLOQUES_PARTICION) {
-            int posicionEnBuffer = currentBlockOfInodo * SIZE_BLOQUE;
-
-            memcpy(&contenidoFichero[posicionEnBuffer],
-                   memdatos[bloque_num - PRIM_BLOQUE_DATOS].dato, SIZE_BLOQUE);
-          }
-        }
-
-        contenidoFichero[pInodo->size_fichero] = '\0';
-        printf("%s\n", contenidoFichero);
-        printf("\n");
-        return 1; // Print exitoso
-      }
+      memcpy(&contenidoFichero[posicionEnBuffer],
+             memdatos[bloque_num - PRIM_BLOQUE_DATOS].dato, SIZE_BLOQUE);
     }
   }
 
-  printf("ERROR: fichero no encontrado");
-  return 0; // Archivo no encontrado
+  contenidoFichero[pInodo->size_fichero] = '\0';
+  printf("%s\n", contenidoFichero);
+  printf("\n");
+  return 1; // Print exitoso
 }
+
 int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
            EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock,
            char *nombre, FILE *fich) {
