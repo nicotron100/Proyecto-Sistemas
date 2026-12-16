@@ -18,6 +18,7 @@
 #define TAM_PARTICION_BLOQUE 100
 
 #define LONGITUD_COMANDO 100
+#define TAM_MAX_FICHERO (MAX_NUMS_BLOQUE_INODO * SIZE_BLOQUE + 1)
 
 /* Estructura del superbloque */
 typedef struct {
@@ -107,27 +108,28 @@ int ObtenerPalabra(char *inicioDeLinea, char *palabra) {
 }
 
 int main() {
-  char *comando[LONGITUD_COMANDO];
-  char *orden[LONGITUD_COMANDO];
-  char *argumento1[LONGITUD_COMANDO];
-  char *argumento2[LONGITUD_COMANDO];
+  char comando[LONGITUD_COMANDO];
+  char orden[LONGITUD_COMANDO];
+  char argumento1[LONGITUD_COMANDO];
+  char argumento2[LONGITUD_COMANDO];
 
-  int i, j;
-  unsigned long int m;
   EXT_SIMPLE_SUPERBLOCK ext_superblock;
   EXT_BYTE_MAPS ext_bytemaps;
   EXT_BLQ_INODOS ext_blq_inodos;
   EXT_ENTRADA_DIR directorio[MAX_FICHEROS];
   EXT_DATOS memdatos[MAX_BLOQUES_DATOS];
   EXT_DATOS datosfich[MAX_BLOQUES_PARTICION];
-  int entradadir;
-  int grabardatos;
+  int grabardatos = 0;
   FILE *fent;
 
   // Lectura del fichero completo de una sola vez
   //...
 
   fent = fopen("particion.bin", "r+b");
+  if (fent == NULL) {
+    printf("El fichero particion.bin no se ha podido abrir.\n");
+    return 1;
+  }
   fread(&datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fent);
 
   memcpy(&ext_superblock, (EXT_SIMPLE_SUPERBLOCK *)&datosfich[0], SIZE_BLOQUE);
@@ -141,25 +143,48 @@ int main() {
   for (;;) {
     do {
       printf(">> ");
-      fflush(stdin);
+      fflush(stdout);
       fgets(comando, LONGITUD_COMANDO, stdin);
     } while (ComprobarComando(comando, orden, argumento1, argumento2) != 0);
+
     if (strcmp(orden, "dir") == 0) {
-      Directorio(&directorio, &ext_blq_inodos);
+      Directorio(directorio, &ext_blq_inodos);
+      continue;
+    } else if (strcmp(orden, "info") == 0) {
+      LeeSuperBloque(&ext_superblock);
+      continue;
+    } else if (strcmp(orden, "bytemaps") == 0) {
+      Printbytemaps(&ext_bytemaps);
+      continue;
+    } else if (strcmp(orden, "imprimir") == 0) {
+      Imprimir(directorio, &ext_blq_inodos, memdatos, argumento1);
       continue;
     }
+
+    else if (strcmp(orden, "rename") == 0) {
+      Renombrar(directorio, &ext_blq_inodos, argumento1, argumento2);
+    } else if (strcmp(orden, "remove") == 0) {
+      Borrar(directorio, &ext_blq_inodos, &ext_bytemaps, &ext_superblock,
+             argumento1, fent);
+    } else if (strcmp(orden, "copy") == 0) {
+      Copiar(directorio, &ext_blq_inodos, &ext_bytemaps, &ext_superblock,
+             memdatos, argumento1, argumento2, fent);
+      grabardatos = 1;
+    }
+
     //...
     // Escritura de metadatos en comandos rename, remove, copy
-    Grabarinodosydirectorio(&directorio, &ext_blq_inodos, fent);
+    Grabarinodosydirectorio(directorio, &ext_blq_inodos, fent);
     GrabarByteMaps(&ext_bytemaps, fent);
     GrabarSuperBloque(&ext_superblock, fent);
-    if (grabardatos)
-      GrabarDatos(&memdatos, fent);
-    grabardatos = 0;
+    if (grabardatos) {
+      GrabarDatos(memdatos, fent);
+      grabardatos = 0;
+    }
     // Si el comando es salir se habrán escrito todos los metadatos
     // faltan los datos y cerrar
     if (strcmp(orden, "salir") == 0) {
-      GrabarDatos(&memdatos, fent);
+      GrabarDatos(memdatos, fent);
       fclose(fent);
       return 0;
     }
@@ -275,23 +300,43 @@ int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
 }
 int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
              EXT_DATOS *memdatos, char *nombre) {
-  for (int i = 0; i < MAX_FICHEROS; i++) {
-    if (strcmp(directorio[i].dir_nfich, nombre) == 0) {
-      unsigned short int inodo_num = directorio[i].dir_inodo;
+  char contenidoFichero[TAM_MAX_FICHERO];
+
+  for (int currentDirectory = 0; currentDirectory < MAX_FICHEROS;
+       currentDirectory++) {
+
+    int foundDirectory =
+        strcmp(directorio[currentDirectory].dir_nfich, nombre) == 0;
+    if (foundDirectory) {
+      unsigned short int inodo_num = directorio[currentDirectory].dir_inodo;
+
       if (inodo_num >= 0 && inodo_num < MAX_INODOS) {
-        EXT_SIMPLE_INODE *inodo = &inodos->blq_inodos[inodo_num];
+        EXT_SIMPLE_INODE *pInodo = &inodos->blq_inodos[inodo_num];
         printf("Contenido del archivo '%s':\n", nombre);
-        for (int j = 0; j < MAX_NUMS_BLOQUE_INODO; j++) {
-          unsigned short int bloque_num = inodo->i_nbloque[j];
-          if (bloque_num != NULL_BLOQUE && bloque_num < MAX_BLOQUES_DATOS) {
-            printf("%s", memdatos[bloque_num].dato);
+
+        for (int currentBlockOfInodo = 0;
+             currentBlockOfInodo < MAX_NUMS_BLOQUE_INODO;
+             currentBlockOfInodo++) {
+          unsigned short int bloque_num =
+              pInodo->i_nbloque[currentBlockOfInodo];
+
+          if (bloque_num != NULL_BLOQUE && bloque_num < MAX_BLOQUES_PARTICION) {
+            int posicionEnBuffer = currentBlockOfInodo * SIZE_BLOQUE;
+
+            memcpy(&contenidoFichero[posicionEnBuffer],
+                   memdatos[bloque_num - PRIM_BLOQUE_DATOS].dato, SIZE_BLOQUE);
           }
         }
+
+        contenidoFichero[pInodo->size_fichero] = '\0';
+        printf("%s\n", contenidoFichero);
         printf("\n");
         return 1; // Print exitoso
       }
     }
   }
+
+  printf("ERROR: fichero no encontrado");
   return 0; // Archivo no encontrado
 }
 int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
@@ -330,4 +375,26 @@ int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
     }
   }
   return 0; // Archivo no encontrado
+}
+
+// --- GUARDADO EN particion.bin ---
+// TODO: implementar
+
+void Grabarinodosydirectorio(EXT_ENTRADA_DIR *directorio,
+                             EXT_BLQ_INODOS *inodos, FILE *fich) {}
+
+void GrabarByteMaps(EXT_BYTE_MAPS *ext_bytemaps, FILE *fich) {}
+
+void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich) {}
+
+void GrabarDatos(EXT_DATOS *memdatos, FILE *fich) {}
+
+// --- COPY ---
+// TODO: implementar
+int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
+           EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock,
+           EXT_DATOS *memdatos, char *nombreorigen, char *nombredestino,
+           FILE *fich) {
+  printf("copy todavía no implementado\n");
+  return 0;
 }
