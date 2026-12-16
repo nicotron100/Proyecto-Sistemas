@@ -1,0 +1,7 @@
+# Ejecutables y compilados
+*.exe
+bin/
+simul_ext
+
+# Copias de seguridad locales
+*_back
