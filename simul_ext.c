@@ -381,13 +381,27 @@ int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
 // TODO: implementar
 
 void Grabarinodosydirectorio(EXT_ENTRADA_DIR *directorio,
-                             EXT_BLQ_INODOS *inodos, FILE *fich) {}
+                             EXT_BLQ_INODOS *inodos, FILE *fich) {
+  fseek(fich, 2 * SIZE_BLOQUE, SEEK_SET);
+  fwrite(inodos, SIZE_BLOQUE, 1, fich);
+  fseek(fich, 3 * SIZE_BLOQUE, SEEK_SET);
+  fwrite(directorio, sizeof(EXT_ENTRADA_DIR) * MAX_FICHEROS, 1, fich);
+}
 
-void GrabarByteMaps(EXT_BYTE_MAPS *ext_bytemaps, FILE *fich) {}
+void GrabarByteMaps(EXT_BYTE_MAPS *ext_bytemaps, FILE *fich) {
+  fseek(fich, 1 * SIZE_BLOQUE, SEEK_SET);
+  fwrite(ext_bytemaps, SIZE_BLOQUE, 1, fich);
+}
 
-void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich) {}
+void GrabarSuperBloque(EXT_SIMPLE_SUPERBLOCK *ext_superblock, FILE *fich) {
+  fseek(fich, 0 * SIZE_BLOQUE, SEEK_SET);
+  fwrite(ext_superblock, SIZE_BLOQUE, 1, fich);
+}
 
-void GrabarDatos(EXT_DATOS *memdatos, FILE *fich) {}
+void GrabarDatos(EXT_DATOS *memdatos, FILE *fich) {
+  fseek(fich, PRIM_BLOQUE_DATOS * SIZE_BLOQUE, SEEK_SET);
+  fwrite(memdatos, SIZE_BLOQUE, MAX_BLOQUES_DATOS, fich);
+}
 
 // --- COPY ---
 // TODO: implementar
