@@ -168,3 +168,103 @@ int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argu
   }
   return -1;
 }
+void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup) {
+  printf("s_inodes_count: %d\n",psup->s_inodes_count);
+  printf("s_blocks_count: %d\n",psup->s_blocks_count);
+  printf("s_free_blocks_count: %d\n",psup->s_free_blocks_count);
+  printf("s_free_inodes_count: %d\n",psup->s_free_inodes_count);
+  printf("s_first_data_block: %d\n",psup->s_first_data_block);
+  printf("s_block_size: %d\n",psup->s_block_size);
+  printf("relleno: ");
+  for (int i=0; i<SIZE_BLOQUE-6*sizeof(unsigned int); i++){
+    printf("%d",psup->s_relleno[i]);
+  }
+  printf("\n");
+}
+int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,char *nombre){
+  int num;
+  for (int i=0; i<MAX_FICHEROS; i++){
+    if (strcmp(directorio[i].dir_nfich,nombre)==0){
+      num = directorio[i].dir_inodo;
+      if (num >= 0 && num < MAX_INODOS) {
+        EXT_SIMPLE_INODE *inodo = &inodos->blq_inodos[num];
+        if (inodo->size_fichero > 0) {
+          return 1; // Inodo válido encontrado
+        }
+      }
+    }
+  }
+
+  return 0;
+}
+void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos) {
+  for (int i = 0; i < MAX_FICHEROS; i++) {
+        if (directorio[i].dir_inodo != NULL_INODO)
+            printf("%s\n", directorio[i].dir_nfich);
+  }
+}
+int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,char *nombreantiguo, char *nombrenuevo){
+  for (int i = 0; i < MAX_FICHEROS; i++) {
+        if (strcmp(directorio[i].dir_nfich, nombreantiguo) == 0) {
+            strncpy(directorio[i].dir_nfich, nombrenuevo, LEN_NFICH - 1);
+            directorio[i].dir_nfich[LEN_NFICH - 1] = '\0'; // Asegurar terminación nula
+            return 1; // Renombrado exitoso
+        }
+    }
+    return 0; // Archivo no encontrado
+}
+int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, EXT_DATOS *memdatos, char *nombre){
+  for (int i = 0; i < MAX_FICHEROS; i++) {
+        if (strcmp(directorio[i].dir_nfich, nombre) == 0) {
+            unsigned short int inodo_num = directorio[i].dir_inodo;
+            if (inodo_num >= 0 && inodo_num < MAX_INODOS) {
+                EXT_SIMPLE_INODE *inodo = &inodos->blq_inodos[inodo_num];
+                printf("Contenido del archivo '%s':\n", nombre);
+                for (int j = 0; j < MAX_NUMS_BLOQUE_INODO; j++) {
+                    unsigned short int bloque_num = inodo->i_nbloque[j];
+                    if (bloque_num != NULL_BLOQUE && bloque_num < MAX_BLOQUES_DATOS) {
+                        printf("%s", memdatos[bloque_num].dato);
+                    }
+                }
+                printf("\n");
+                return 1; // Print exitoso
+            }
+        }
+    }
+    return 0; // Archivo no encontrado
+  }
+int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock,char *nombre,  FILE *fich) {
+  /* EN ESTA FUNCION EL FILE *fich NO SE UTILIZA, HAY QUE VER PARA QUE SE USA, NO TENGO NI IDEA DE PARA QUE NOS LA DAN */
+  
+  for (int i = 0; i < MAX_FICHEROS; i++) {
+        if (strcmp(directorio[i].dir_nfich, nombre) == 0) {
+            unsigned short int inodo_num = directorio[i].dir_inodo;
+            if (inodo_num >= 0 && inodo_num < MAX_INODOS) {
+                EXT_SIMPLE_INODE *inodo = &inodos->blq_inodos[inodo_num];
+                // Liberar bloques de datos
+                for (int j = 0; j < MAX_NUMS_BLOQUE_INODO; j++) {
+                    unsigned short int bloque_num = inodo->i_nbloque[j];
+                    if (bloque_num != NULL_BLOQUE && bloque_num < MAX_BLOQUES_DATOS) {
+                        ext_bytemaps->bmap_bloques[bloque_num] = 0; // Marcar bloque como libre
+                        ext_superblock->s_free_blocks_count++;
+                        inodo->i_nbloque[j] = NULL_BLOQUE; // Limpiar referencia al bloque
+                    }
+                }
+                // Liberar inodo
+                ext_bytemaps->bmap_inodos[inodo_num] = 0; // Marcar inodo como libre
+                ext_superblock->s_free_inodes_count++;
+                inodo->size_fichero = 0; // Limpiar tamaño del archivo
+
+                // Limpiar entrada del directorio
+                directorio[i].dir_inodo = NULL_INODO;
+                memset(directorio[i].dir_nfich, 0, LEN_NFICH); // Limpiar nombre del archivo
+
+                return 1; // Borrado exitoso
+            }
+        }
+    }
+    return 0; // Archivo no encontrado
+
+  }
+
+
