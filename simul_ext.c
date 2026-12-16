@@ -107,6 +107,36 @@ int ObtenerPalabra(char *inicioDeLinea, char *palabra) {
   return 1;
 }
 
+// Devuelve la primera entrada libre del directorio, o -1 si está lleno.
+int BuscaEntradaLibre(EXT_ENTRADA_DIR *directorio) {
+
+  for (int directorioActual = 0; directorioActual < MAX_FICHEROS;
+       directorioActual++) {
+    if (directorio[directorioActual].dir_inodo == NULL_INODO) {
+      return directorioActual;
+    }
+  }
+  return -1;
+}
+
+int BuscaInodoLibre(EXT_BYTE_MAPS *ext_bytemaps) {
+  for (int inodoActual = 0; inodoActual < MAX_INODOS; inodoActual++) {
+    if (ext_bytemaps->bmap_inodos[inodoActual] == 0) {
+      return inodoActual;
+    }
+  }
+  return -1;
+}
+
+int BuscaBloqueLibre(EXT_BYTE_MAPS *ext_bytemaps) {
+  for (int bloqueActual = PRIM_BLOQUE_DATOS;
+       bloqueActual < MAX_BLOQUES_PARTICION; bloqueActual++) {
+    if (ext_bytemaps->bmap_bloques[bloqueActual] == 0)
+      return bloqueActual;
+  }
+  return -1;
+}
+
 int main() {
   char comando[LONGITUD_COMANDO];
   char orden[LONGITUD_COMANDO];
@@ -405,6 +435,76 @@ int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
            EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock,
            EXT_DATOS *memdatos, char *nombreorigen, char *nombredestino,
            FILE *fich) {
-  printf("copy todavía no implementado\n");
-  return 0;
+
+  int posisionNombreOrigen = BuscaFich(directorio, inodos, nombreorigen);
+  if (posisionNombreOrigen == -1) {
+    printf("El fichero que estas intentando clonar no existe\n");
+    return 0;
+  }
+  int posisionNombreDestino = BuscaFich(directorio, inodos, nombredestino);
+  if (posisionNombreDestino != -1) {
+    printf(
+        "No se a podido clonar, porque ya existe un fichero con ese nombre\n");
+    return 0;
+  }
+
+  unsigned short int inodoOriginal = directorio[posisionNombreOrigen].dir_inodo;
+
+  if (inodoOriginal >= MAX_INODOS) {
+    printf("ERROR: inodo inválido\n");
+    return 0;
+  }
+  int entradaLibre = BuscaEntradaLibre(directorio);
+  if (entradaLibre == -1) {
+    printf("No hay más espacio libre en el directorio, por lo que el fichero "
+           "no se ha podido copiar\n");
+    return 0;
+  }
+
+  int inodoLibre = BuscaInodoLibre(ext_bytemaps);
+  if (inodoLibre == -1) {
+    printf("No hay más inodos libres en el mapa de bytes, por lo que el "
+           "fichero no se ha podido copiar\n");
+    return 0;
+  }
+
+  ext_bytemaps->bmap_inodos[inodoLibre] = 1;
+  ext_superblock->s_free_inodes_count--;
+  EXT_SIMPLE_INODE *pInodoOrigen = &inodos->blq_inodos[inodoOriginal];
+  EXT_SIMPLE_INODE *pInodoDestino = &inodos->blq_inodos[inodoLibre];
+
+  pInodoDestino->size_fichero = pInodoOrigen->size_fichero;
+
+  for (int currentBlockOfInodo = 0; currentBlockOfInodo < MAX_NUMS_BLOQUE_INODO;
+       currentBlockOfInodo++) {
+    pInodoDestino->i_nbloque[currentBlockOfInodo] = NULL_BLOQUE;
+  }
+
+  for (int currentBlockOfInodo = 0; currentBlockOfInodo < MAX_NUMS_BLOQUE_INODO;
+       currentBlockOfInodo++) {
+    unsigned short int numeroDeBloqueOrigen =
+        pInodoOrigen->i_nbloque[currentBlockOfInodo];
+
+    if (numeroDeBloqueOrigen != NULL_BLOQUE &&
+        numeroDeBloqueOrigen < MAX_BLOQUES_PARTICION) {
+      int bloqueLibre = BuscaBloqueLibre(ext_bytemaps);
+
+      if (bloqueLibre == -1) {
+        printf("No hay más bloques libres en el mapa de bytes, por lo que el "
+               "fichero no se ha podido copiar\n");
+        return 0;
+      }
+
+      memcpy(memdatos[bloqueLibre - PRIM_BLOQUE_DATOS].dato,
+             memdatos[numeroDeBloqueOrigen - PRIM_BLOQUE_DATOS].dato,
+             SIZE_BLOQUE);
+      ext_bytemaps->bmap_bloques[bloqueLibre] = 1;
+      ext_superblock->s_free_blocks_count--;
+      pInodoDestino->i_nbloque[currentBlockOfInodo] = bloqueLibre;
+    }
+  }
+
+  strcpy(directorio[entradaLibre].dir_nfich, nombredestino);
+  directorio[entradaLibre].dir_inodo = inodoLibre;
+  return 1;
 }
