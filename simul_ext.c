@@ -444,7 +444,7 @@ int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
   int posisionNombreDestino = BuscaFich(directorio, inodos, nombredestino);
   if (posisionNombreDestino != -1) {
     printf(
-        "No se a podido clonar, porque ya existe un fichero con ese nombre\n");
+        "No se ha podido clonar, porque ya existe un fichero con ese nombre\n");
     return 0;
   }
 
