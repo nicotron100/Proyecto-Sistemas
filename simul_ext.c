@@ -170,9 +170,9 @@ int main() {
   fseek(fent, 512L*3, SEEK_SET);
   fread(&directorio, sizeof(EXT_ENTRADA_DIR), 20, fent);
   fseek(fent, 512L*4, SEEK_SET);
-  fread(&memdatos, 512 * MAX_BLOQUES_DATOS, 1, fent);
+  fread(&memdatos, 512, MAX_BLOQUES_DATOS, fent);
 
-  // Buce de tratamiento de comandos
+  // Bucle de tratamiento de comandos
   for (;;) {
     do {
       printf(">> ");
