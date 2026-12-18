@@ -170,7 +170,7 @@ int main() {
   fseek(fent, 512L*3, SEEK_SET);
   fread(&directorio, sizeof(EXT_ENTRADA_DIR), 20, fent);
   fseek(fent, 512L*4, SEEK_SET);
-  fread(&memdatos, 1, 512 * MAX_BLOQUES_DATOS, fent);
+  fread(&memdatos, 512 * MAX_BLOQUES_DATOS, 1, fent);
 
   // Buce de tratamiento de comandos
   for (;;) {
@@ -249,8 +249,7 @@ void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps) {
 
 // Separa la línea en orden y argumentos y valida el comando.
 // Devuelve 0 si es válido, 1 si no.
-int ComprobarComando(char *strcomando, char *orden, char *argumento1,
-                     char *argumento2) {
+int ComprobarComando(char *strcomando, char *orden, char *argumento1, char *argumento2) {
   int contadorPalabrasEncontradas = 0;
 
   contadorPalabrasEncontradas += ObtenerPalabra(strcomando, orden);
@@ -299,14 +298,12 @@ void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup) {
   printf("\n");
 }
 
-int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
-              char *nombre) {
+int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre) {
 
   for (int currentDirectory = 0; currentDirectory < MAX_FICHEROS;
        currentDirectory++) {
 
-    int foundDirectory =
-        strcmp(directorio[currentDirectory].dir_nfich, nombre) == 0;
+    int foundDirectory = strcmp(directorio[currentDirectory].dir_nfich, nombre) == 0;
     if (foundDirectory) {
       return currentDirectory;
     }
@@ -322,8 +319,8 @@ void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos) {
     }  
   }
 }
-int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
-              char *nombreantiguo, char *nombrenuevo) {
+int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombreantiguo, char *nombrenuevo) {
+
   for (int i = 0; i < MAX_FICHEROS; i++) {
     if (strcmp(directorio[i].dir_nfich, nombreantiguo) == 0) {
       strncpy(directorio[i].dir_nfich, nombrenuevo, LEN_NFICH - 1);
@@ -335,8 +332,8 @@ int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
   return 0; // Archivo no encontrado
 }
 
-int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
-             EXT_DATOS *memdatos, char *nombre) {
+int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, EXT_DATOS *memdatos, char *nombre) {
+  
   char contenidoFichero[TAM_MAX_FICHERO];
 
   int posicionDirectorio = BuscaFich(directorio, inodos, nombre);
