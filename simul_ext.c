@@ -3,68 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#define SIZE_BLOQUE 512
-#define MAX_INODOS 24
-#define MAX_FICHEROS 20
-#define MAX_BLOQUES_DATOS 96
-#define PRIM_BLOQUE_DATOS 4
-#define MAX_BLOQUES_PARTICION MAX_BLOQUES_DATOS + PRIM_BLOQUE_DATOS
-// superbloque + bytemap inodos y bytemap bloques + inodos + directorio
-#define MAX_NUMS_BLOQUE_INODO 7
-#define LEN_NFICH 17
-#define NULL_INODO 0xFFFF
-#define NULL_BLOQUE 0xFFFF
-#define TAM_PARTICION_BLOQUE 100
-
-#define LONGITUD_COMANDO 100
-#define TAM_MAX_FICHERO (MAX_NUMS_BLOQUE_INODO * SIZE_BLOQUE + 1)
-
-/* Estructura del superbloque */
-typedef struct {
-  unsigned int s_inodes_count;      /* inodos de la partición */
-  unsigned int s_blocks_count;      /* bloques de la partición */
-  unsigned int s_free_blocks_count; /* bloques libres */
-  unsigned int s_free_inodes_count; /* inodos libres */
-  unsigned int s_first_data_block;  /* primer bloque de datos */
-  unsigned int s_block_size;        /* tamaño del bloque en bytes */
-  unsigned char
-      s_relleno[SIZE_BLOQUE - 6 * sizeof(unsigned int)]; /* relleno a 0's*/
-} EXT_SIMPLE_SUPERBLOCK;
-
-/* Bytemaps, caben en un bloque */
-typedef struct {
-  unsigned char bmap_bloques[MAX_BLOQUES_PARTICION];
-  unsigned char
-      bmap_inodos[MAX_INODOS]; /* inodos 0 y 1 reservados, inodo 2 directorio */
-  unsigned char
-      bmap_relleno[SIZE_BLOQUE -
-                   (MAX_BLOQUES_PARTICION + MAX_INODOS) * sizeof(char)];
-} EXT_BYTE_MAPS;
-
-/* inodo */
-typedef struct {
-  unsigned int size_fichero;
-  unsigned short int i_nbloque[MAX_NUMS_BLOQUE_INODO];
-} EXT_SIMPLE_INODE;
-
-/* Lista de inodos, caben en un bloque */
-typedef struct {
-  EXT_SIMPLE_INODE blq_inodos[MAX_INODOS];
-  unsigned char
-      blq_relleno[SIZE_BLOQUE - MAX_INODOS * sizeof(EXT_SIMPLE_INODE)];
-} EXT_BLQ_INODOS;
-
-/* Entrada individual del directorio */
-typedef struct {
-  char dir_nfich[LEN_NFICH];
-  unsigned short int dir_inodo;
-} EXT_ENTRADA_DIR;
-
-/* Bloque de datos */
-typedef struct {
-  unsigned char dato[SIZE_BLOQUE];
-} EXT_DATOS;
+#include "cabeceras.h"
 
 void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps);
 int ComprobarComando(char *strcomando, char *orden, char *argumento1,
@@ -226,7 +165,7 @@ int main() {
 
 // --- FUNCS ---
 void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps) {
-  printf("inodos: ");
+  printf("Inodos: ");
   for (int i = 0; i < MAX_INODOS; i++) {
     printf("%d ", ext_bytemaps->bmap_inodos[i]);
   }
@@ -238,7 +177,7 @@ void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps) {
   }
   printf("\n");
 
-  printf("relleno: ");
+  printf("Relleno: ");
   for (int i = 0;
        i < SIZE_BLOQUE - (MAX_BLOQUES_PARTICION + MAX_INODOS) * sizeof(char);
        i++) {
@@ -315,7 +254,16 @@ int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombre)
 void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos) {
   for (int i = 0; i < MAX_FICHEROS; i++) {
     if (directorio[i].dir_inodo != NULL_INODO){
-      printf("%s\n", directorio[i].dir_nfich);
+      printf("%s ", directorio[i].dir_nfich);
+      printf("\tInodo: %d ", directorio[i].dir_inodo);
+      printf("\tTamanio: %d bytes", inodos->blq_inodos[directorio[i].dir_inodo].size_fichero);
+      printf("\tBloques: ");
+      for(int j=0; j<MAX_NUMS_BLOQUE_INODO; j++){
+        if(inodos->blq_inodos[directorio[i].dir_inodo].i_nbloque[j] != NULL_BLOQUE){
+          printf("%d ", inodos->blq_inodos[directorio[i].dir_inodo].i_nbloque[j]);
+        }
+      }
+    printf("\n");
     }  
   }
 }
@@ -329,6 +277,7 @@ int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos, char *nombrea
       return 1; // Renombrado exitoso
     }
   }
+  printf("El nombre de fichero ya existe o no se ha encontrado el fichero a renombrar\n");
   return 0; // Archivo no encontrado
 }
 
@@ -377,6 +326,7 @@ int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
   for (int i = 0; i < MAX_FICHEROS; i++) {
     if (strcmp(directorio[i].dir_nfich, nombre) == 0) {
       unsigned short int inodo_num = directorio[i].dir_inodo;
+      if(i!=0 && inodo_num != 2 && strcmp(directorio[i].dir_nfich, ".") != 0) {
       if (inodo_num >= 0 && inodo_num < MAX_INODOS) {
         EXT_SIMPLE_INODE *inodo = &inodos->blq_inodos[inodo_num];
         // Liberar bloques de datos
@@ -400,7 +350,9 @@ int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
                LEN_NFICH); // Limpiar nombre del archivo
 
         return 1; // Borrado exitoso
+        }
       }
+      printf("No se puede borrar el directorio raiz\n");
     }
   }
   return 0; // Archivo no encontrado
