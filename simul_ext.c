@@ -161,13 +161,16 @@ int main() {
     return 1;
   }
   fread(&datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fent);
-
-  memcpy(&ext_superblock, (EXT_SIMPLE_SUPERBLOCK *)&datosfich[0], SIZE_BLOQUE);
-  memcpy(&directorio, (EXT_ENTRADA_DIR *)&datosfich[3], SIZE_BLOQUE);
-  memcpy(&ext_bytemaps, (EXT_BLQ_INODOS *)&datosfich[1], SIZE_BLOQUE);
-  memcpy(&ext_blq_inodos, (EXT_BLQ_INODOS *)&datosfich[2], SIZE_BLOQUE);
-  memcpy(&memdatos, (EXT_DATOS *)&datosfich[4],
-         MAX_BLOQUES_DATOS * SIZE_BLOQUE);
+  fseek(fent, 0, SEEK_SET);
+  fread(&ext_superblock, 512, 1, fent);
+  fseek(fent, 512L, SEEK_SET);
+  fread(&ext_bytemaps, 512, 1, fent);
+  fseek(fent, 512L * 2, SEEK_SET);
+  fread(&ext_blq_inodos, 512, 1, fent);
+  fseek(fent, 512L * 3, SEEK_SET);
+  fread(&directorio, sizeof(EXT_ENTRADA_DIR), 20, fent);
+  fseek(fent, 512L * 4, SEEK_SET);
+  fread(&memdatos, 512 * MAX_BLOQUES_DATOS, 1, fent);
 
   // Buce de tratamiento de comandos
   for (;;) {
@@ -223,21 +226,23 @@ int main() {
 
 // --- FUNCS ---
 void Printbytemaps(EXT_BYTE_MAPS *ext_bytemaps) {
-  printf("bloques: ");
-  for (int i = 0; i < MAX_BLOQUES_PARTICION; i++) {
-    printf("%d", ext_bytemaps->bmap_bloques[i]);
-  }
-  printf("\n");
   printf("inodos: ");
   for (int i = 0; i < MAX_INODOS; i++) {
-    printf("%d", ext_bytemaps->bmap_inodos[i]);
+    printf("%d ", ext_bytemaps->bmap_inodos[i]);
   }
   printf("\n");
+
+  printf("Bloques [0-24]: ");
+  for (int i = 0; i < 25 && i < MAX_BLOQUES_PARTICION; i++) {
+    printf("%d ", ext_bytemaps->bmap_bloques[i]);
+  }
+  printf("\n");
+
   printf("relleno: ");
   for (int i = 0;
        i < SIZE_BLOQUE - (MAX_BLOQUES_PARTICION + MAX_INODOS) * sizeof(char);
        i++) {
-    printf("%d", ext_bytemaps->bmap_relleno[i]);
+    printf("%d ", ext_bytemaps->bmap_relleno[i]);
   }
   printf("\n");
 }
@@ -289,7 +294,7 @@ void LeeSuperBloque(EXT_SIMPLE_SUPERBLOCK *psup) {
   printf("s_block_size: %d\n", psup->s_block_size);
   printf("relleno: ");
   for (int i = 0; i < SIZE_BLOQUE - 6 * sizeof(unsigned int); i++) {
-    printf("%d", psup->s_relleno[i]);
+    printf("%d ", psup->s_relleno[i]);
   }
   printf("\n");
 }
@@ -312,12 +317,14 @@ int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
 
 void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos) {
   for (int i = 0; i < MAX_FICHEROS; i++) {
-    if (directorio[i].dir_inodo != NULL_INODO)
+    if (directorio[i].dir_inodo != NULL_INODO) {
       printf("%s\n", directorio[i].dir_nfich);
+    }
   }
 }
 int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
               char *nombreantiguo, char *nombrenuevo) {
+
   for (int i = 0; i < MAX_FICHEROS; i++) {
     if (strcmp(directorio[i].dir_nfich, nombreantiguo) == 0) {
       strncpy(directorio[i].dir_nfich, nombrenuevo, LEN_NFICH - 1);
@@ -331,6 +338,7 @@ int Renombrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
 
 int Imprimir(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,
              EXT_DATOS *memdatos, char *nombre) {
+
   char contenidoFichero[TAM_MAX_FICHERO];
 
   int posicionDirectorio = BuscaFich(directorio, inodos, nombre);
