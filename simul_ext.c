@@ -104,13 +104,24 @@ int main(){
      
      fent = fopen("particion.bin","r+b");
      fread(&datosfich, SIZE_BLOQUE, MAX_BLOQUES_PARTICION, fent);    
-     
-     
+
+    fseek(fent, 0L, SEEK_SET);
+    fread(&ext_superblock, 1, 512, fent);
+    fseek(fent, 512L, SEEK_SET);
+    fread(&ext_bytemaps, 1, 512, fent);
+    fseek(fent, 512L*2, SEEK_SET);
+    fread(&ext_blq_inodos, 1, 512, fent);
+    fseek(fent, 512L*3, SEEK_SET);
+    fread(&directorio, sizeof(EXT_ENTRADA_DIR),20,fent);
+
+
+    /*
      memcpy(&ext_superblock,(EXT_SIMPLE_SUPERBLOCK *)&datosfich[0], SIZE_BLOQUE);
      memcpy(&directorio,(EXT_ENTRADA_DIR *)&datosfich[3], SIZE_BLOQUE);
      memcpy(&ext_bytemaps,(EXT_BLQ_INODOS *)&datosfich[1], SIZE_BLOQUE);
      memcpy(&ext_blq_inodos,(EXT_BLQ_INODOS *)&datosfich[2], SIZE_BLOQUE);
      memcpy(&memdatos,(EXT_DATOS *)&datosfich[4],MAX_BLOQUES_DATOS*SIZE_BLOQUE);
+      */
      
      // Buce de tratamiento de comandos
      for (;;){
@@ -189,13 +200,13 @@ int BuscaFich(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,char *nombre){
       if (num >= 0 && num < MAX_INODOS) {
         EXT_SIMPLE_INODE *inodo = &inodos->blq_inodos[num];
         if (inodo->size_fichero > 0) {
-          return 1; // Inodo válido encontrado
+          return i; // Inodo válido encontrado
         }
       }
     }
   }
 
-  return 0;
+  return -1;
 }
 void Directorio(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos) {
   for (int i = 0; i < MAX_FICHEROS; i++) {
@@ -265,6 +276,62 @@ int Borrar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,EXT_BYTE_MAPS *ex
     }
     return 0; // Archivo no encontrado
 
+  }
+  int Copiar(EXT_ENTRADA_DIR *directorio, EXT_BLQ_INODOS *inodos,EXT_BYTE_MAPS *ext_bytemaps, EXT_SIMPLE_SUPERBLOCK *ext_superblock,EXT_DATOS *memdatos, char *nombreorigen, char *nombredestino,  FILE *fich) {
+    int fichero = BuscaFich(directorio, inodos, nombreorigen);
+    if (fichero != -1) {
+      // Buscar un inodo libre para el nuevo archivo
+        int inodo_libre = -1;
+        for (int i = 0; i < MAX_INODOS; i++) {
+            if (ext_bytemaps->bmap_inodos[i] == 0) {
+                inodo_libre = i;
+                break;
+            }
+        }
+        if (inodo_libre == -1) {
+            printf("No hay inodos libres disponibles.\n");
+            return 0; // No hay inodos libres
+        }
+
+        // Buscar una entrada de directorio libre para el nuevo archivo
+        int entrada_libre = -1;
+        for (int i = 0; i < MAX_FICHEROS; i++) {
+            if (directorio[i].dir_inodo == NULL_INODO) {
+                entrada_libre = i;
+                break;
+            }
+        }
+        if (entrada_libre == -1) {
+            printf("No hay entradas de directorio libres disponibles.\n");
+            return 0; // No hay entradas de directorio libres
+        }
+
+        // Copiar el contenido del archivo original al nuevo archivo
+        unsigned short int inodo_origen_num = directorio[fichero].dir_inodo;
+        EXT_SIMPLE_INODE *inodo_origen = &inodos->blq_inodos[inodo_origen_num];
+        EXT_SIMPLE_INODE *inodo_destino = &inodos->blq_inodos[inodo_libre];
+
+        // Inicializar el nuevo inodo
+        inodo_destino->size_fichero = inodo_origen->size_fichero;
+        for (int j = 0; j < MAX_NUMS_BLOQUE_INODO; j++) {
+            unsigned short int bloque_num = inodo_origen->i_nbloque[j];
+            if (bloque_num != NULL_BLOQUE && bloque_num < MAX_BLOQUES_DATOS) {
+                // Buscar un bloque libre para copiar los datos
+                int bloque_libre = -1;
+                for (int k = 0; k < MAX_BLOQUES_DATOS; k++) {
+                    if (ext_bytemaps->bmap_bloques[k] == 0) {
+                        bloque_libre = k;
+                        break;
+                    }
+                }
+                if (bloque_libre == -1) {
+                    printf("No hay bloques de datos libres disponibles.\n");
+                    return 0; // No hay bloques de datos libres
+                }
+            }
+        }
+    }
+    return 0; // Archivo no encontrado
   }
 
 
