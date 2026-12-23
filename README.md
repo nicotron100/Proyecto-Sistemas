@@ -1,2 +1,2 @@
 # Proyecto-Sistemas
-Raúl Barranco Vega, Nicolas Orduna Iglesia, Diego Montalvo Conejo
+Raúl Barranco Vega, Nicolas Orduna Iglesia, Diego Valencia Garaicochea
